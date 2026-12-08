@@ -17,7 +17,8 @@ async def run_one(question: Question, plan: str, transport: str = "stdio") -> di
     async with connect(transport) as client:
         agent = Agent(client)
         start = time.perf_counter()
-        result = await getattr(agent, f"plan_{plan}")(question)
+        plan_for = {"sweep": agent.plan_sweep, "points": agent.plan_points, "solver": agent.plan_solver}
+        result = await plan_for[plan](question)
         elapsed = 1000.0 * (time.perf_counter() - start)
     return {"plan": plan, **result, "session_ms": round(elapsed, 1), **agent.log.summary(), "log": agent.log.calls}
 

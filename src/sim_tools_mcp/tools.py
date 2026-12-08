@@ -154,7 +154,16 @@ class ProcessInputs(BaseModel):
     latent_heat_kj_kg: float = _param_field("latent_heat_kj_kg")
 
     def as_array(self) -> np.ndarray[Any, Any]:
-        return np.array([[float(getattr(self, name)) for name in physics.PARAM_NAMES]])
+        # Named attributes, in PARAM_NAMES order (asserted where PARAMS is built).
+        values = (
+            self.melt_temp_c,
+            self.mould_temp_c,
+            self.thickness_mm,
+            self.diffusivity_mm2_s,
+            self.htc_w_m2k,
+            self.latent_heat_kj_kg,
+        )
+        return np.array([[float(value) for value in values]])
 
     def inputs(self) -> dict[str, float]:
         return {name: float(getattr(self, name)) for name in physics.PARAM_NAMES}
@@ -775,6 +784,32 @@ def _sweep(tb: ToolBox, args: SweepArgs, cost: Cost) -> tuple[dict[str, Any], Ou
     return answer, out
 
 
+def _withheld_compare(
+    tb: ToolBox,
+    args: CompareArgs,
+    solver_out: dict[str, float],
+    *,
+    fallback_reason: str,
+    outside: list[str],
+    failed_checks: list[str],
+    note: str,
+) -> dict[str, Any]:
+    """The out-of-box and failed-physics answers: solver numbers only, same shape."""
+    return {
+        "inputs": args.inputs(),
+        "source": "solver",
+        "fallback_reason": fallback_reason,
+        "outside_training_box": outside,
+        "predict_cooling_would_use": "solver",
+        "solver": solver_out,
+        "surrogate": None,
+        "surrogate_error": None,
+        "surrogate_failed_checks": failed_checks,
+        "model_version": tb.info["model_version"],
+        "note": note,
+    }
+
+
 def _compare(tb: ToolBox, args: CompareArgs, cost: Cost) -> tuple[dict[str, Any], None]:
     params = args.as_array()
     outside = tb.outside(params)[0]
@@ -788,37 +823,33 @@ def _compare(tb: ToolBox, args: CompareArgs, cost: Cost) -> tuple[dict[str, Any]
     sol = tb._solve(params, cost)
     solver_out = {"cooling_time_s": float(sol.t_cool[0]), "heat_removed_kj_m2": float(sol.heat[0, -1] / 1e3)}
     if outside:
-        answer: dict[str, Any] = {
-            "inputs": args.inputs(),
-            "source": "solver",
-            "fallback_reason": "out_of_box",
-            "outside_training_box": outside,
-            "predict_cooling_would_use": "solver",
-            "solver": solver_out,
-            "surrogate": None,
-            "surrogate_error": None,
-            "surrogate_failed_checks": [],
-            "model_version": tb.info["model_version"],
-            "note": "Surrogate omitted because inputs are outside the training box; use the solver answer.",
-        }
-        return answer, None
+        return (
+            _withheld_compare(
+                tb,
+                args,
+                solver_out,
+                fallback_reason="out_of_box",
+                outside=outside,
+                failed_checks=[],
+                note="Surrogate omitted because inputs are outside the training box; use the solver answer.",
+            ),
+            None,
+        )
 
     pred, failed = tb._surrogate(params, cost)
     if failed[0]:
-        answer = {
-            "inputs": args.inputs(),
-            "source": "solver",
-            "fallback_reason": "physics_check",
-            "outside_training_box": [],
-            "predict_cooling_would_use": "solver",
-            "solver": solver_out,
-            "surrogate": None,
-            "surrogate_error": None,
-            "surrogate_failed_checks": failed[0],
-            "model_version": tb.info["model_version"],
-            "note": "Surrogate omitted because its prediction failed a physics check; use the solver answer.",
-        }
-        return answer, None
+        return (
+            _withheld_compare(
+                tb,
+                args,
+                solver_out,
+                fallback_reason="physics_check",
+                outside=[],
+                failed_checks=failed[0],
+                note="Surrogate omitted because its prediction failed a physics check; use the solver answer.",
+            ),
+            None,
+        )
 
     truth = data.Split(inputs=params, t_cool=sol.t_cool, field=sol.field, heat=sol.heat)
     err = metrics.errors(pred, truth)
@@ -853,7 +884,7 @@ def _check(tb: ToolBox, args: CheckArgs, _cost: Cost) -> tuple[dict[str, Any], N
         raise Refusal(
             "unknown_result_id",
             f"no stored answer with result_id {args.result_id}",
-            f"The store keeps the last {STORE_SIZE:,} answers; call the tool that made it again to get a fresh id.",
+            f"The store keeps the last {tb.store_size:,} answers; call the tool that made it again to get a fresh id.",
         )
     values = check_values(stored.outputs)
     report = {}

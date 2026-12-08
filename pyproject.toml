@@ -59,7 +59,7 @@ target-version = "py312"
 extend-exclude = ["src/cooling_surrogate"]
 
 [tool.ruff.lint]
-select = ["E", "F", "W", "I", "B", "UP", "SIM", "C90", "PL", "RUF"]
+select = ["E", "F", "W", "I", "B", "UP", "SIM", "C90", "PL", "RUF", "ARG", "BLE"]
 ignore = [
     "PLC0415",  # deferred imports in optional HTTP/environment helpers
     "PLR0913",  # explicit benchmark/question parameters are clearer than wrapper dicts
@@ -104,7 +104,11 @@ disallow_untyped_calls = false
 
 [tool.vulture]
 paths = ["src/sim_tools_mcp", "bench"]
-min_confidence = 80
+min_confidence = 60
+# model_config is Pydantic's configuration hook. BaseModel reads it; this package does not.
+ignore_names = ["model_config"]
+# Pydantic calls model_validator methods after validation.
+ignore_decorators = ["@model_validator"]
 
 [tool.importlinter]
 root_package = "sim_tools_mcp"
