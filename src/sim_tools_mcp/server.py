@@ -33,7 +33,7 @@ from pydantic import BaseModel
 
 from .tools import TOOLS, ToolBox, default_store_path
 
-VERSION = "1.0.0"
+VERSION = "1.0.3"
 
 INSTRUCTIONS = (
     "Tools over a verified 1D cooling simulation of a moulded polymer wall. Call describe_model first: it "

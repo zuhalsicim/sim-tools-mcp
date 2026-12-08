@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "sim-tools-mcp"
-version = "1.0.2"
+version = "1.0.3"
 description = "MCP tools that let an AI agent run and query a verified cooling simulation and its surrogate safely."
 readme = "README.md"
 requires-python = ">=3.12"
