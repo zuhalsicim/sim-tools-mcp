@@ -150,31 +150,55 @@ async def run(client: Any) -> dict[str, Any]:
             ),
         )
 
-        # compare_with_solver against metrics.errors
+        # compare_with_solver against metrics.errors (or withheld when solver must answer)
         pred = model.predict(direct.net, direct.meta, p)
         err = metrics.errors(pred, data.Split(inputs=p, t_cool=sol.t_cool, field=sol.field, heat=sol.heat))
         a = (await call(client, "compare_with_solver", args)).envelope["answer"]
-        e = a["surrogate_error"]
-        tally.same(
-            "compare_with_solver = metrics.errors",
-            label,
-            (
-                a["solver"]["cooling_time_s"],
-                a["surrogate"]["cooling_time_s"],
-                e["cooling_time_rel"],
-                e["profile_rmse_k"],
-                e["profile_max_k"],
-                e["heat_max_frac"],
-            ),
-            (
-                float(sol.t_cool[0]),
-                float(pred.t_cool[0]),
-                float(err["t_cool_rel_error"][0]),
-                float(err["field_rmse_k"][0]),
-                float(err["field_max_error_k"][0]),
-                float(err["heat_error_frac"][0]),
-            ),
-        )
+        if g["reason"][0] is None:
+            e = a["surrogate_error"]
+            tally.same(
+                "compare_with_solver = metrics.errors",
+                label,
+                (
+                    a["solver"]["cooling_time_s"],
+                    a["surrogate"]["cooling_time_s"],
+                    e["cooling_time_rel"],
+                    e["profile_rmse_k"],
+                    e["profile_max_k"],
+                    e["heat_max_frac"],
+                ),
+                (
+                    float(sol.t_cool[0]),
+                    float(pred.t_cool[0]),
+                    float(err["t_cool_rel_error"][0]),
+                    float(err["field_rmse_k"][0]),
+                    float(err["field_max_error_k"][0]),
+                    float(err["heat_error_frac"][0]),
+                ),
+            )
+        else:
+            tally.same(
+                "compare_with_solver = metrics.errors",
+                label,
+                (
+                    a["solver"]["cooling_time_s"],
+                    a["solver"]["heat_removed_kj_m2"],
+                    a["source"],
+                    a["fallback_reason"],
+                    a["predict_cooling_would_use"],
+                    a["surrogate"],
+                    a["surrogate_error"],
+                ),
+                (
+                    float(sol.t_cool[0]),
+                    float(sol.heat[0, -1] / 1e3),
+                    "solver",
+                    g["reason"][0],
+                    "solver",
+                    None,
+                    None,
+                ),
+            )
 
         # check_physics against checks.run_all on the same outputs
         pairs: tuple[tuple[str, Any], ...] = (

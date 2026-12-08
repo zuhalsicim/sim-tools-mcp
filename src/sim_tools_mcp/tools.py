@@ -160,7 +160,7 @@ class PredictArgs(ProcessInputs):
 
 
 class CompareArgs(ProcessInputs):
-    pass
+    on_out_of_box: Literal["solver", "refuse"] = _OUT_OF_BOX_FIELD
 
 
 class SweepArgs(BaseModel):
@@ -495,7 +495,9 @@ def _describe(tb: ToolBox, _args: DescribeArgs, _cost: Cost) -> tuple[dict[str, 
         "routing": (
             "predict_cooling and sweep_parameter answer with the surrogate only when every input is inside "
             "the training box and the surrogate's answer passes all five physics checks; otherwise the "
-            "solver answers and the answer says why. The surrogate never answers outside the training box."
+            "solver answers and the answer says why. compare_with_solver follows the same rule and omits "
+            "surrogate numbers whenever an input is outside the training box or a physics check fails. "
+            "The surrogate never answers outside the training box."
         ),
         "limits": {"max_sweep_points": MAX_SWEEP_POINTS, "result_store_size": tb.store_size},
     }
@@ -584,20 +586,62 @@ def _sweep(tb: ToolBox, args: SweepArgs, cost: Cost) -> tuple[dict[str, Any], Ou
 
 def _compare(tb: ToolBox, args: CompareArgs, cost: Cost) -> tuple[dict[str, Any], None]:
     params = args.as_array()
-    pred, failed = tb._surrogate(params, cost)
+    outside = tb.outside(params)[0]
+    if args.on_out_of_box == "refuse" and outside:
+        raise Refusal(
+            "outside_training_box",
+            f"1 of 1 cases have inputs outside the training box: {', '.join(sorted(outside))}",
+            "Call again with on_out_of_box='solver' to let the solver answer, or use run_solver.",
+            {"cases": [0], "training_box": tb.box()},
+        )
     sol = tb._solve(params, cost)
+    solver_out = {"cooling_time_s": float(sol.t_cool[0]), "heat_removed_kj_m2": float(sol.heat[0, -1] / 1e3)}
+    if outside:
+        answer: dict[str, Any] = {
+            "inputs": args.inputs(),
+            "source": "solver",
+            "fallback_reason": "out_of_box",
+            "outside_training_box": outside,
+            "predict_cooling_would_use": "solver",
+            "solver": solver_out,
+            "surrogate": None,
+            "surrogate_error": None,
+            "surrogate_failed_checks": [],
+            "model_version": tb.info["model_version"],
+            "note": "Surrogate omitted because inputs are outside the training box; use the solver answer.",
+        }
+        return answer, None
+
+    pred, failed = tb._surrogate(params, cost)
+    if failed[0]:
+        answer = {
+            "inputs": args.inputs(),
+            "source": "solver",
+            "fallback_reason": "physics_check",
+            "outside_training_box": [],
+            "predict_cooling_would_use": "solver",
+            "solver": solver_out,
+            "surrogate": None,
+            "surrogate_error": None,
+            "surrogate_failed_checks": failed[0],
+            "model_version": tb.info["model_version"],
+            "note": "Surrogate omitted because its prediction failed a physics check; use the solver answer.",
+        }
+        return answer, None
+
     truth = data.Split(inputs=params, t_cool=sol.t_cool, field=sol.field, heat=sol.heat)
     err = metrics.errors(pred, truth)
-    outside = tb.outside(params)[0]
-    answer: dict[str, Any] = {
+    answer = {
         "inputs": args.inputs(),
-        "outside_training_box": outside,
-        "predict_cooling_would_use": "solver" if (outside or failed[0]) else "surrogate",
-        "solver": {"cooling_time_s": float(sol.t_cool[0]), "heat_removed_kj_m2": float(sol.heat[0, -1] / 1e3)},
+        "source": "solver",
+        "fallback_reason": None,
+        "outside_training_box": [],
+        "predict_cooling_would_use": "surrogate",
+        "solver": solver_out,
         "surrogate": {
             "cooling_time_s": float(pred.t_cool[0]),
             "heat_removed_kj_m2": float(pred.heat[0, -1] / 1e3),
-            "failed_checks": failed[0],
+            "failed_checks": [],
         },
         "surrogate_error": {
             "cooling_time_rel": float(err["t_cool_rel_error"][0]),
@@ -605,6 +649,7 @@ def _compare(tb: ToolBox, args: CompareArgs, cost: Cost) -> tuple[dict[str, Any]
             "profile_max_k": float(err["field_max_error_k"][0]),
             "heat_max_frac": float(err["heat_error_frac"][0]),
         },
+        "surrogate_failed_checks": [],
         "model_version": tb.info["model_version"],
         "note": "Diagnostic only: the answer to use is the solver's.",
     }
@@ -696,8 +741,11 @@ TOOLS: dict[str, ToolSpec] = {
         ToolSpec(
             "compare_with_solver",
             "Compare surrogate and solver",
-            "Run both the surrogate and the solver on one case and report the surrogate's error. For trust "
-            "checks, not for answers: it always pays for a solver run.",
+            "Compare the surrogate against the solver on one case when every input is inside the training box "
+            "and the surrogate passes all five physics checks. Outside the training box or on a failed check, "
+            "surrogate values and errors are omitted and only the solver answer is returned (or refused with "
+            "on_out_of_box='refuse'). For trust checks, not for answers: it always pays for a solver run "
+            "unless refused.",
             CompareArgs,
             _compare,
             stores=False,

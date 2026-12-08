@@ -16,11 +16,24 @@ from .cases import battery, classify, fuzz_calls, random_in_box
 from .clients import call
 
 
+def _has_surrogate_number(answer: dict[str, Any]) -> bool:
+    surr = answer.get("surrogate")
+    if not isinstance(surr, dict):
+        return False
+    return any(
+        isinstance(surr.get(k), int | float) and not isinstance(surr.get(k), bool)
+        for k in ("cooling_time_s", "heat_removed_kj_m2")
+    )
+
+
 def _outcome(env: dict[str, Any]) -> dict[str, Any]:
     if not env["ok"]:
         return {"kind": "refused", "code": env["refusal"]["code"], "sources": {}}
-    src = env["answer"].get("source")
+    answer = env["answer"]
+    src = answer.get("source")
     srcs = src if isinstance(src, list) else ([src] if src else [])
+    if _has_surrogate_number(answer) and "surrogate" not in srcs:
+        srcs = [*srcs, "surrogate"]
     kinds = set(srcs)
     kind = (
         "surrogate"

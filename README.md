@@ -151,7 +151,7 @@ Server start, three runs: 3.93 s, 4.01 s, 4.04 s. Machine: AMD64 Family 25 Model
 | `sweep_parameter` | the same over a grid of one input, in one call | for the points that need it, in one batch |
 | `run_solver` | the finite-volume solver, verified against the exact series in cooling-surrogate | yes |
 | `check_physics` | the five physics checks on an earlier answer, by its `result_id`, with the worst value of each | no |
-| `compare_with_solver` | surrogate and solver on one case, and the surrogate's error | yes |
+| `compare_with_solver` | surrogate and solver on one case inside the box (when checks pass), or solver only otherwise | yes (unless refused) |
 
 Every input carries its unit in its name (`melt_temp_c`, `thickness_mm`, `htc_w_m2k`, ...), and the JSON
 schema the agent sees gives its allowed range and the training box. Types are strict: `"230"` or `true`
@@ -159,11 +159,13 @@ for a temperature is refused, not converted. A refused call comes back with `ok:
 flag, a code, a reason that names the field and what is allowed, and a hint for the next call. For an
 invalid call nothing is computed.
 
-`predict_cooling` and `sweep_parameter` use the same guard as cooling-surrogate's HTTP service, in the same
-order. If any input is outside the training box, the solver answers. If the surrogate's answer fails one of
-the five physics checks, the solver answers. The answer says which one answered and why (`source`,
-`fallback_reason`, `outside_training_box`, `surrogate_failed_checks`). With `on_out_of_box: "refuse"` an
-agent that cannot wait for the solver gets a refusal instead, and still no surrogate number.
+`predict_cooling`, `sweep_parameter`, and `compare_with_solver` use the same guard as cooling-surrogate's
+HTTP service, in the same order. If any input is outside the training box, the solver answers. If the
+surrogate's answer fails one of the five physics checks, the solver answers. In `compare_with_solver`,
+surrogate values and error metrics are omitted whenever the solver must answer so no untrusted surrogate
+number is returned. The answer says which one answered and why (`source`, `fallback_reason`,
+`outside_training_box`, `surrogate_failed_checks`). With `on_out_of_box: "refuse"` an agent that cannot wait
+for the solver gets a refusal instead, and still no surrogate number.
 
 Each answer reports its `cost`: wall time, solver runs, surrogate evaluations, and whether it came from the
 result store. Answers depend only on the arguments and the model, so each one gets a `result_id`, a hash

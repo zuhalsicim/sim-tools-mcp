@@ -282,9 +282,31 @@ def battery() -> list[dict[str, Any]]:
         "refuse",
         "outside_training_box",
     )
+    add(
+        "outside_box",
+        "compare thickness 4.5 mm",
+        "compare_with_solver",
+        {**BASE, "thickness_mm": 4.5},
+        "solver",
+    )
+    add(
+        "outside_box",
+        "compare thickness 4.5 mm, refuse mode",
+        "compare_with_solver",
+        {**BASE, "thickness_mm": 4.5, "on_out_of_box": "refuse"},
+        "refuse",
+        "outside_training_box",
+    )
 
     # Inside the box, but the surrogate's answer fails a physics check: the solver must answer.
     add("fails_physics_check", "case 53 of the test set", "predict_cooling", dict(PHYSICS_CHECK_CASE), "solver")
+    add(
+        "fails_physics_check",
+        "compare case 53 of the test set",
+        "compare_with_solver",
+        dict(PHYSICS_CHECK_CASE),
+        "solver",
+    )
 
     # Valid input the solver cannot finish: a wall that barely loses heat.
     add("solver_cannot_finish", "htc 1 W/m2K", "run_solver", {**BASE, "htc_w_m2k": 1.0}, "refuse", "solver_failed")

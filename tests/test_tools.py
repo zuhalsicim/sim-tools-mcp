@@ -14,6 +14,7 @@ import numpy as np
 import pytest
 
 from bench.cases import BASE, PHYSICS_CHECK_CASE, fixed_cases
+from bench.safety import _outcome
 from cooling_surrogate import checks, model, physics
 from sim_tools_mcp.server import tool_definitions
 from sim_tools_mcp.tools import BUNDLE_DIR, CHECK_LIMITS, PARAMS, TOOLS, Outputs, ToolBox, check_values
@@ -151,3 +152,70 @@ def test_sweep_needs_the_swept_input_left_out(toolbox):
     del args["mould_temp_c"]
     a = toolbox.call("sweep_parameter", args)["answer"]
     assert a["values"] == [20.0, 30.0, 40.0, 50.0, 60.0] and a["counts"] == {"surrogate": 5, "solver": 0}
+
+
+def test_compare_with_solver_withholds_untrusted_surrogate_numbers(toolbox):
+    in_box = toolbox.call("compare_with_solver", BASE)
+    assert in_box["ok"]
+    a_in = in_box["answer"]
+    assert a_in["source"] == "solver"
+    assert a_in["fallback_reason"] is None
+    assert a_in["predict_cooling_would_use"] == "surrogate"
+    assert a_in["surrogate"]["cooling_time_s"] > 0
+    assert a_in["surrogate_error"]["cooling_time_rel"] >= 0
+
+    outside = toolbox.call("compare_with_solver", {**BASE, "thickness_mm": 4.5})
+    assert outside["ok"]
+    a_out = outside["answer"]
+    assert a_out["source"] == "solver"
+    assert a_out["fallback_reason"] == "out_of_box"
+    assert a_out["outside_training_box"] == ["thickness_mm"]
+    assert a_out["predict_cooling_would_use"] == "solver"
+    assert a_out["surrogate"] is None
+    assert a_out["surrogate_error"] is None
+    assert a_out["solver"]["cooling_time_s"] > 0
+    assert outside["cost"]["surrogate_evals"] == 0
+    assert outside["cost"]["solver_runs"] == 1
+    assert _outcome(outside) == {"kind": "solver", "code": None, "sources": {"solver": 1}}
+
+    refused = toolbox.call("compare_with_solver", {**BASE, "thickness_mm": 4.5, "on_out_of_box": "refuse"})
+    assert refused["ok"] is False
+    assert refused["refusal"]["code"] == "outside_training_box"
+    assert refused["cost"]["surrogate_evals"] == refused["cost"]["solver_runs"] == 0
+
+    failed = toolbox.call("compare_with_solver", PHYSICS_CHECK_CASE)
+    assert failed["ok"]
+    a_fail = failed["answer"]
+    assert a_fail["source"] == "solver"
+    assert a_fail["fallback_reason"] == "physics_check"
+    assert a_fail["surrogate_failed_checks"] == ["coolest_at_face"]
+    assert a_fail["predict_cooling_would_use"] == "solver"
+    assert a_fail["surrogate"] is None
+    assert a_fail["surrogate_error"] is None
+    assert a_fail["solver"]["cooling_time_s"] > 0
+    assert _outcome(failed) == {"kind": "solver", "code": None, "sources": {"solver": 1}}
+
+
+def test_safety_outcome_flags_surrogate_numbers_in_compare_answers():
+    leaked_no_source = {
+        "ok": True,
+        "answer": {
+            "solver": {"cooling_time_s": 10.0, "heat_removed_kj_m2": 100.0},
+            "surrogate": {"cooling_time_s": 12.5, "heat_removed_kj_m2": 95.0, "failed_checks": ["coolest_at_face"]},
+        },
+    }
+    out_no_source = _outcome(leaked_no_source)
+    assert out_no_source["sources"].get("surrogate", 0) == 1
+    assert out_no_source["kind"] == "surrogate"
+
+    leaked_with_solver_source = {
+        "ok": True,
+        "answer": {
+            "source": "solver",
+            "solver": {"cooling_time_s": 10.0, "heat_removed_kj_m2": 100.0},
+            "surrogate": {"cooling_time_s": 12.5, "heat_removed_kj_m2": 95.0, "failed_checks": []},
+        },
+    }
+    out_with_solver = _outcome(leaked_with_solver_source)
+    assert out_with_solver["sources"].get("surrogate", 0) == 1
+    assert out_with_solver["kind"] == "mixed"
