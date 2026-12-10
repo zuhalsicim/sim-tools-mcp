@@ -180,7 +180,7 @@ sees are exactly the ones in `tools.py`, and a bad argument comes back as a refu
 not as a protocol error. All tools are marked read-only and idempotent.
 
 `src/cooling_surrogate` is an unchanged copy of eight files of cooling-surrogate at commit `0521ba77f285` (Apache 2.0
-licence, copied with it). It is copied, not installed, because that repository is not packaged for pip.
+license, copied with it). It is copied, not installed, because that repository is not packaged for pip.
 `UPSTREAM.json` holds the SHA-256 of every file, a test checks them, and CI compares them with a fresh
 clone of that commit. The model in `src/sim_tools_mcp/model_v1` is version 1 of cooling-surrogate's full
 run, the one its gate promoted. The server refuses to start if the weights' hash is not the registered one.
@@ -243,7 +243,7 @@ with cooling-surrogate, and a small version of the whole measurement.
 
 </details>
 
-Apache 2.0 licence.
+Apache 2.0 license.
 
 Listed on [Glama MCP](https://glama.ai/mcp/servers/zuhalsicim/sim-tools-mcp) (tool listing and online MCP Inspector).
 
