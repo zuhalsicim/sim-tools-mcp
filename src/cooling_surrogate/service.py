@@ -45,7 +45,19 @@ class CoolingRequest(BaseModel):
         return self
 
     def as_array(self) -> np.ndarray:
-        return np.array([[getattr(self, name) for name in physics.PARAM_NAMES]])
+        # Named attributes, in physics.PARAM_NAMES order.
+        return np.array(
+            [
+                [
+                    self.melt_temp_c,
+                    self.mould_temp_c,
+                    self.thickness_mm,
+                    self.diffusivity_mm2_s,
+                    self.htc_w_m2k,
+                    self.latent_heat_kj_kg,
+                ]
+            ]
+        )
 
 
 class Profile(BaseModel):
@@ -135,16 +147,23 @@ def create_app(bundle_dir: Path | None = None, request_log: Path | None = None) 
             ),
             latency_ms=round(latency, 3),
         )
+        profile = response.profile
+        if (
+            len(profile.positions_mm) != model.N_NODES
+            or len(profile.times_s) != len(profile.temperatures_c)
+            or response.heat_removed_kj_m2 != float(heat[-1] / 1e3)
+        ):
+            raise RuntimeError("answer does not match the solved profile")
         record = {
             "inputs": req.model_dump(),
             "source": source,
-            "fallback_reason": reason,
+            "fallback_reason": response.fallback_reason,
             "out_of_box": outside,
-            "failed_checks": failed,
-            "t_cool_s": float(t_cool),
+            "failed_checks": response.failed_checks,
+            "t_cool_s": response.cooling_time_s,
             "surrogate_t_cool_s": float(pred.t_cool[0]),
-            "model_version": info["model_version"],
-            "latency_ms": round(latency, 3),
+            "model_version": response.model_version,
+            "latency_ms": response.latency_ms,
         }
         with lock:
             counters["requests"] += 1

@@ -1,17 +1,17 @@
 {
   "note": "Unchanged copy of part of cooling-surrogate by Zuhal Karadavut, Apache 2.0 licence (LICENSE in this folder). Copied byte for byte from the commit below; tests/test_vendored.py checks the hashes and CI compares the files with a fresh clone of that commit. The model in src/sim_tools_mcp/model_v1 is version 1 (alias production) of that repository's full run, exported to serving/bundle by its pipeline.",
   "source": "https://github.com/zuhalsicim/cooling-surrogate",
-  "commit": "0521ba77f285d46de3d79b6133eb905a24b8f484",
+  "commit": "feee58ebd72486140a1133de1c49b7fec9978978",
   "path": "cooling_surrogate/",
   "files_sha256": {
     "__init__.py": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
-    "checks.py": "8989424a907c1d24d852d450bcb73271a196dcb7808b21e76f0706be78d18ffe",
+    "checks.py": "27e0348381b100942edd5dfd0e783274ba5abd02581ea93e267823b2889627b0",
     "data.py": "47d377dee12243548ceb04675d3e4fb207a789e8b8589ece4217576f6df33119",
     "metrics.py": "0a0f06e47314e6035a6987ebc353d40361fc47fdb02292519bd3db67c0aea3b2",
     "model.py": "3d9d52aa8cbc64fd5ae1a326d19b7c17b0785b4614585742257cec933d3325f2",
-    "monitor.py": "9331c4cb8057bc840db5702ef82805af740ec52fdd07ff5195507fc89b5dc97d",
+    "monitor.py": "a6fa3b40f6ffa83c82ac850b59ccae4318c450d9cedf5744869f243cc18c8123",
     "physics.py": "7e8babab4e57b8b24f4c28a483372d92610eed2bf82da54995b670b1ca714893",
-    "service.py": "d7acbfef72fe3dc4771391d5b32107897921deeb65a0049652dbbdf0c5385c6f",
+    "service.py": "544ed274ee7a5a1d601dd794c557e41a759c6d1f7e5b7f0072a5fb9f5e10a11f",
     "LICENSE": "cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30",
     "rates.py": "52843c0a347e73b401d451edb4f1e467b3483443097a50ebb1d25221d4959887"
   },

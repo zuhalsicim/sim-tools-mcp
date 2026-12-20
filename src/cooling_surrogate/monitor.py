@@ -27,7 +27,7 @@ from .rates import wilson
 def out_of_box(params: np.ndarray, lo: np.ndarray, hi: np.ndarray) -> list[list[str]]:
     """For each case, the names of the parameters outside [lo, hi]."""
     params = np.atleast_2d(params)
-    outside = (params < lo) | (params > hi)
+    outside = ~((params >= lo) & (params <= hi))
     return [[physics.PARAM_NAMES[j] for j in np.flatnonzero(row)] for row in outside]
 
 
