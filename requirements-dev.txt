@@ -1,9 +1,9 @@
 -r requirements.txt
 # cooling-surrogate's own HTTP service, to check that the tools answer exactly as it does
-fastapi==0.165.2
+fastapi==0.168.0
 httpx==0.29.0
 pytest==9.2.0
-ruff==0.17.6
+ruff==0.17.7
 coverage==7.18.0
 mypy==2.4.1
 vulture==2.16
