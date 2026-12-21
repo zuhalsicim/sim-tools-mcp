@@ -1,5 +1,5 @@
+# Copyright 2026 Zuhal Karadavut
 # SPDX-License-Identifier: Apache-2.0
-# Copyright (c) 2026 Zuhal Karadavut
 
 """The committed result files say what the README says, and what the tests demand."""
 

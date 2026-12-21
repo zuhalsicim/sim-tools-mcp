@@ -1,5 +1,5 @@
+# Copyright 2026 Zuhal Karadavut
 # SPDX-License-Identifier: Apache-2.0
-# Copyright (c) 2026 Zuhal Karadavut
 
 """Correctness: tool answers against direct calls of the library, on fixed cases.
 

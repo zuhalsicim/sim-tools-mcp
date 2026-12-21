@@ -1,36 +1,38 @@
 # Working on this repository
 
-How to set it up, run the checks and make a change. Why each tool and setting is
-there: [DECISIONS.md](DECISIONS.md).
+How to set up `sim-tools-mcp`, run every check, and make a change. Architectural module boundaries live in [ARCHITECTURE.md](ARCHITECTURE.md); design decisions and rejected alternatives live in [DECISIONS.md](DECISIONS.md).
 
 ## Set up, test, lint
 
 ```bash
-python -m venv .venv && . .venv/bin/activate         # Python 3.12
+python -m venv .venv && . .venv/bin/activate         # Python 3.12+
 pip install -r requirements-dev.txt && pip install -e . --no-deps
 pip install pre-commit==4.7.0 && pre-commit install  # hooks run before every commit
+
+python scripts/check_spdx.py                         # 2-line Apache-2.0 SPDX headers
+python examples/01_quickstart.py                     # runnable examples
+python examples/02_parameter_sweep.py
 pytest -q
-coverage run -m pytest -q && coverage report         # with coverage, as in CI
+coverage run -m pytest -q && coverage report         # >= 95% branch coverage, as in CI
 mypy                                                 # strict static type checks
 vulture                                              # dead-code check
 lint-imports                                         # module boundary contracts
-python -m bench.readme --check                       # the README results match results/
-pre-commit run --all-files                           # every hook, as CI runs them
+python -m bench.readme --check                       # README results match results/
+pre-commit run --all-files                           # ruff, typos, actionlint, zizmor, gitleaks
 ```
 
 ## Layout
 
-- `src/sim_tools_mcp/`: the MCP server and its tools; `model_v1/` is version 1 of cooling-surrogate's model.
-- `src/cooling_surrogate/`: an unchanged copy of eight files of cooling-surrogate (the README names the commit). Never edit it here.
-- `bench/`: the measurements (correctness, safety, latency, an agent session), `run_all.py`, which writes `results/`, and `readme.py`, which writes the README results from it.
-- `results/`: the files of the full run.
-- `tests/`: the tests.
+- `src/sim_tools_mcp/`: focused `<400`-line modules (`schemas.py`, `store.py`, `toolbox.py`, `tools.py`, `server.py`); `model_v1/` is version 1 of cooling-surrogate's promoted model.
+- `src/cooling_surrogate/`: an unchanged byte-for-byte copy of eight files of cooling-surrogate verified against `UPSTREAM.json`. Never edit it here.
+- `examples/`: standalone runnable scripts executed in CI.
+- `scripts/check_spdx.py`: enforces the 2-line SPDX header across all non-vendored Python files.
+- `bench/` and `results/`: reproducible correctness, safety, latency, and agent-session measurements.
+- `tests/`: 1:1 test suite mirroring `schemas`, `store`, `toolbox`/`tools`, `server` (`test_mcp.py`), `examples`, `results`, and `vendored`.
 
 ## Rules for every change
 
-- Every number in the README comes from a file in `results/`. `python -m bench.readme` writes the results section, and CI checks that it matches; never type a number by hand.
-- Result files are written by the code. Never edit one by hand; run the code again.
-- `src/cooling_surrogate/` is a byte-for-byte copy of the commit named in its `UPSTREAM.json`, and CI compares it. Never edit it here; change cooling-surrogate and copy again.
-- No dead code: no unused functions, arguments, settings or commented-out code.
-- Comments say why the code does something, not what it does.
-- A new dependency, tool, limit or threshold gets a short entry in DECISIONS.md: why, and which alternative was rejected.
+- Every number inside `<!-- results:begin --> ... <!-- results:end -->` in `README.md` comes from `results/` via `python -m bench.readme`. Never edit those numbers by hand.
+- `src/cooling_surrogate/` is verified byte-for-byte against `UPSTREAM.json` and a fresh upstream clone in CI. Never modify files inside `src/cooling_surrogate/`.
+- Keep every Python module under 400 lines with zero dead code and the 2-line Apache-2.0 SPDX header at the top.
+- Record any new dependency, tool, limit, or threshold in `DECISIONS.md` along with the rejected alternative.

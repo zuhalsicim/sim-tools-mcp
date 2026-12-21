@@ -1,0 +1,24 @@
+cff-version: 1.2.0
+message: "If you use this software, please cite it as below."
+type: software
+title: "sim-tools-mcp: physics-gated simulation and surrogate routing over the Model Context Protocol"
+abstract: >-
+  An MCP server and plain-Python toolbox exposing a fast neural thermal surrogate paired with a
+  Crank-Nicolson finite-volume reference solver, unit-typed strict schemas, five runtime
+  conservation and monotonicity guards, and a content-addressed SQLite result store so AI agents
+  never receive an out-of-box or physics-violating surrogate prediction.
+authors:
+  - family-names: Karadavut
+    given-names: Zuhal
+    alias: zuhalsicim
+    orcid: "https://orcid.org/0009-0008-0228-3282"
+repository-code: "https://github.com/zuhalsicim/sim-tools-mcp"
+url: "https://zuhalsicimkaradavut.com/projects/cooling-surrogate/"
+license: Apache-2.0
+keywords:
+  - model-context-protocol
+  - mcp
+  - physics-informed-ml
+  - surrogate-modeling
+  - numerical-verification
+  - scientific-computing

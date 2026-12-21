@@ -23,6 +23,12 @@ jobs:
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version: "3.12"
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+      - name: Workflow security, spelling, and SPDX headers
+        run: |
+          uvx zizmor .github/workflows
+          uvx typos
+          python scripts/check_spdx.py
       - run: pip install pre-commit==4.7.0
       - run: pre-commit run --all-files --show-diff-on-failure
       - name: No secret in any commit
@@ -48,6 +54,11 @@ jobs:
           lint-imports
       - name: Copied blocks
         run: pip install pylint==3.3.7 && pylint --disable=all --enable=duplicate-code --fail-on=R0801 --min-similarity-lines=8 src/sim_tools_mcp --ignore=tests
+      - name: Runnable examples
+        run: |
+          for f in examples/*.py; do
+            python "$f"
+          done
       - name: Test
         run: coverage run -m pytest -q
       - name: Coverage table in the run summary

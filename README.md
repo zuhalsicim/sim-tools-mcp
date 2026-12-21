@@ -5,17 +5,53 @@
 [![ci](https://github.com/zuhalsicim/sim-tools-mcp/actions/workflows/ci.yml/badge.svg)](https://github.com/zuhalsicim/sim-tools-mcp/actions/workflows/ci.yml)
 [![License: Apache 2.0](https://img.shields.io/badge/License-Apache_2.0-blue.svg)](LICENSE)
 
-**PyPI:** [pypi.org/project/sim-tools-mcp](https://pypi.org/project/sim-tools-mcp/) · **Solver & surrogate:** [cooling-surrogate](https://zuhalsicimkaradavut.com/projects/cooling-surrogate/) · **Portfolio & proof:** [zuhalsicimkaradavut.com](https://zuhalsicimkaradavut.com) · **Author:** [Zuhal Karadavut (Zuhal Sicim · @zuhalsicim)](https://zuhalsicimkaradavut.com)
+`sim-tools-mcp` is an MCP server and plain-Python toolbox that pairs a `2.30 ms` neural thermal surrogate with a `221 ms` Crank-Nicolson finite-volume reference solver, five runtime conservation and monotonicity checks, and unit-typed schemas so AI agents never receive an out-of-distribution or physics-violating surrogate prediction. Of 694 calls the surrogate must not answer (invalid, malformed, outside the training box, or failing a physics check), it answered 0; when an `int8`-quantized copy that breaks energy balance was loaded on purpose, 71 of 200 in-box predictions failed a physics check, all 71 routed automatically to the finite-volume solver, and 0 answers failing a check reached the agent.
 
-![sim-tools-mcp: Physics-Gated MCP Surrogate Routing](assets/mcp_physics_gate.png)
-
-## Install and Connect (MCP)
+**PyPI:** [pypi.org/project/sim-tools-mcp](https://pypi.org/project/sim-tools-mcp/) · **Solver & surrogate:** [cooling-surrogate](https://zuhalsicimkaradavut.com/projects/cooling-surrogate/) · **Portfolio:** [zuhalsicimkaradavut.com](https://zuhalsicimkaradavut.com) · **Author:** [Zuhal Karadavut](https://zuhalsicimkaradavut.com)
 
 ```bash
 pip install sim-tools-mcp
+python -m sim_tools_mcp
 ```
 
-Add to Claude Desktop, Cursor, or any stdio MCP client:
+![sim-tools-mcp: Physics-Gated MCP Surrogate Routing](assets/mcp_physics_gate.png)
+
+## Where teams use this
+
+- **Design-exploration agents over fast surrogates + reference solvers:** Let an agent sweep and bisect process parameters at `2.30 ms` median stdio latency inside the training box (`475 ms` and `7` calls versus `2.59 s` and `13` solver-only calls) while automatically handing out-of-box points to the finite-volume solver.
+- **Runtime guardrail against quantized or degraded checkpoints:** Catch reduced-precision (`int8`, `fp16`) or extrapolated surrogate predictions that break monotonicity, boundary limits, or enthalpy balance before a tool response leaves the server.
+- **Actionable refusals for tool-calling language models:** Reject string-typed numbers (`"230"`), booleans, `NaN`/`Inf`, and physically impossible parameters with `is_error=true`, `code`, field-specific `reason`, and a recovery `hint` rather than silent float coercion or opaque JSON-RPC errors.
+- **Zero-token result auditing across agent turns:** Store `(B, 12, 33)` temperature fields in a bounded content-addressed SQLite store (`r-<16 hex>`) so `check_physics` audits full profiles by `result_id` without passing large arrays through the LLM context window.
+
+## How it compares to existing tools
+
+| Approach | Out-of-box handling | Runtime physics / conservation gate | Invalid or string-typed inputs | Typical stdio latency | Failure mode for agents |
+| :--- | :--- | :--- | :--- | :--- | :--- |
+| **Unconstrained float-returning LLM tool wrappers** | Extrapolates silently | None | Coerces `"230"` or raises raw traceback | `~1-3 ms` | Returns physically impossible cooling times that look plausible in JSON. |
+| **Raw `FastMCP` decorator around a neural checkpoint** | Manual prompt warning only | None | Generic JSON-RPC validation error without units | `~2-4 ms` | Agent ignores README range notes and trusts unverified surrogate outputs. |
+| **Reference-solver-only MCP wrapper** | Exact everywhere | Inherent in PDE solver | Varies | `~221 ms` per point | Multi-point design sweeps and bisection loops stall on repeated PDE solves. |
+| **`sim-tools-mcp`** | **Automatic batched solver fallback (or `on_out_of_box="refuse"`)** | **5 checks (`within_bounds`, monotonicity, face gradient, energy balance, ejection)** | **Strict refusal (`code`, `reason` with units, `hint`), 0 compute spent** | **`2.30 ms` surrogate (`1.59 ms` cached), `221 ms` solver fallback** | 1D constant-property wall model and per-axis box check (see [Architecture & Honest Limits](#architecture--honest-limits)). |
+
+## Drop into your codebase in 3 lines
+
+Use the plain-Python `ToolBox` directly in services or evaluation scripts (zero MCP transport overhead), or register `sim-tools-mcp` in Claude Desktop, Cursor, or any `stdio` MCP host:
+
+```python
+from sim_tools_mcp import ToolBox
+
+tb = ToolBox.load()
+env = tb.call(
+    "predict_cooling",
+    {
+        "melt_temp_c": 230.0,
+        "mould_temp_c": 40.0,
+        "thickness_mm": 2.0,
+        "diffusivity_mm2_s": 0.10,
+        "htc_w_m2k": 2500.0,
+        "latent_heat_kj_kg": 80.0,
+    },
+)
+```
 
 ```json
 {
@@ -27,28 +63,7 @@ Add to Claude Desktop, Cursor, or any stdio MCP client:
 }
 ```
 
-An MCP server that lets an AI agent use my [cooling-surrogate](https://github.com/zuhalsicim/cooling-surrogate)
-pipeline: run the finite-volume solver, ask the surrogate, sweep one input, check an answer against
-physics, and compare surrogate and solver. I built it to answer one question.
-
-Can an agent use a simulation and its fast surrogate through tool calls without ever getting a surrogate number it should not trust?
-Here, yes. Of 694 calls the surrogate must not answer (invalid, malformed, outside the training box, or failing a physics check), it answered 0. With the int8 copy that the gate in cooling-surrogate blocked loaded on purpose, 71 of 200 answers failed a physics check, all 71 went to the solver, and no answer that fails a check reached the agent.
-A scripted agent found the warmest mould temperature for an 8 s cooling time in 7 tool calls and 475 ms, 0.032 K below the solver's own answer; the solver alone took 13 calls and 2.59 s. A surrogate call over stdio takes 2.30 ms at the median.
-The numbers are in [`results/`](results/), and CI checks on every push that the results section below matches them.
-
-To reproduce: `pip install -r requirements-dev.txt && pip install -e . --no-deps`, then `python -m bench.run_all` and `python -m bench.readme` (CPU only; the whole measurement took 239 s on one AMD CPU under Windows 11). Details under [Run it](#run-it).
-
-**Follow-up toolkit:** The physics-gate pattern from this server and [cooling-surrogate](https://github.com/zuhalsicim/cooling-surrogate) is now packaged for any PyTorch scientific surrogate in [`sciml-precision-audit`](https://github.com/zuhalsicim/sciml-precision-audit) (`pip install sciml-precision-audit`, Zenodo DOI [10.5281/zenodo.24952426](https://doi.org/10.5281/zenodo.24952426)), alongside a 5-domain companion preprint at [10.5281/zenodo.24952062](https://doi.org/10.5281/zenodo.24952062).
-
-## The question
-
-Can an agent work with a simulation and its fast surrogate through tool calls, without ever getting a
-surrogate number it should not trust, and what does each call cost?
-
-The surrogate in cooling-surrogate is much faster than the solver, but it is only valid inside the box of
-inputs it was trained on, and only when its answer passes the physics checks. A person reads that in the
-README. An agent only sees the tool list and what the calls return, so the tools have to
-carry those rules themselves.
+**Part of the `v1.2.0` verification stack:** The physics-gate and MCP-boundary patterns here pair directly with [`invaria`](https://github.com/zuhalsicim/invaria) (`v1.2.0`, 22 deterministic numerical, `physics.thermal_conservation`, and statistical checks, [0-install browser runner](https://zuhalsicimkaradavut.com/invaria/)), [`vericore`](https://github.com/zuhalsicim/vericore) (`v1.2.0`, 861 constructive Lean 4 theorems including `vericore-ifc` delegated MCP taint lattices and zero-dependency Rust kernels, [live WebAssembly kernel](https://zuhalsicimkaradavut.com/vericore/)), and [`physdeck`](https://github.com/zuhalsicim/physdeck) (`v1.2.0`, [visual browser trace lab](https://zuhalsicimkaradavut.com/physdeck/)). To reproduce every measurement below from scratch on CPU: `pip install -r requirements-dev.txt && pip install -e . --no-deps`, then `python -m bench.run_all` and `python -m bench.readme`.
 
 ## What I measured
 
@@ -214,7 +229,9 @@ To use it from an MCP host, start it over stdio:
 CI (`.github/workflows/ci.yml`) runs lint, the tests, the README check, the comparison of the copied files
 with cooling-surrogate, and a small version of the whole measurement.
 
-## Limits
+## Architecture & Honest Limits
+
+Full module boundaries (`schemas.py`, `store.py`, `toolbox.py`, `tools.py`, `server.py`) and extension instructions live in [ARCHITECTURE.md](ARCHITECTURE.md); design rationales live in [DECISIONS.md](DECISIONS.md).
 
 <details>
 <summary>Detailed limits and measurement notes (10 items)</summary>

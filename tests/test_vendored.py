@@ -1,5 +1,5 @@
+# Copyright 2026 Zuhal Karadavut
 # SPDX-License-Identifier: Apache-2.0
-# Copyright (c) 2026 Zuhal Karadavut
 
 """The vendored cooling-surrogate files and the model are byte for byte what UPSTREAM.json records."""
 

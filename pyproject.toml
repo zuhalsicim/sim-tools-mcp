@@ -9,7 +9,7 @@ description = "MCP tools that let an AI agent run and query a verified cooling s
 readme = "README.md"
 requires-python = ">=3.12"
 license = "Apache-2.0"
-license-files = ["LICENSE"]
+license-files = ["LICENSE", "NOTICE"]
 authors = [{ name = "Zuhal Karadavut" }]
 keywords = ["mcp", "model-context-protocol", "ai-agents", "physics-simulation", "surrogate-model", "safety"]
 classifiers = [
@@ -78,7 +78,7 @@ max-complexity = 15
 [tool.mypy]
 python_version = "3.12"
 mypy_path = "src"
-files = ["src/sim_tools_mcp", "bench", "tests"]
+files = ["src/sim_tools_mcp", "bench", "tests", "examples", "scripts"]
 strict = true
 
 [[tool.mypy.overrides]]
@@ -93,8 +93,11 @@ ignore_missing_imports = true
 [[tool.mypy.overrides]]
 module = [
     "conftest",
+    "test_examples",
     "test_mcp",
     "test_results",
+    "test_schemas",
+    "test_store",
     "test_tools",
     "test_vendored",
 ]
@@ -103,12 +106,11 @@ disallow_incomplete_defs = false
 disallow_untyped_calls = false
 
 [tool.vulture]
-paths = ["src/sim_tools_mcp", "bench"]
+paths = ["src/sim_tools_mcp", "bench", "tests", "examples", "scripts"]
 min_confidence = 60
-# model_config is Pydantic's configuration hook. BaseModel reads it; this package does not.
-ignore_names = ["model_config"]
-# Pydantic calls model_validator methods after validation.
-ignore_decorators = ["@model_validator"]
+# model_config is Pydantic's configuration hook; pytest reads pytestmark and fixtures dynamically.
+ignore_names = ["model_config", "pytestmark", "anyio_backend"]
+ignore_decorators = ["@model_validator", "@pytest.fixture"]
 
 [tool.importlinter]
 root_package = "sim_tools_mcp"
@@ -117,7 +119,14 @@ include_external_packages = true
 [[tool.importlinter.contracts]]
 name = "Plain-Python tool layer never imports MCP transport"
 type = "forbidden"
-source_modules = ["sim_tools_mcp.tools"]
+source_modules = [
+    "sim_tools_mcp.tools",
+    "sim_tools_mcp.toolbox",
+    "sim_tools_mcp.handlers",
+    "sim_tools_mcp.engine",
+    "sim_tools_mcp.store",
+    "sim_tools_mcp.schemas",
+]
 forbidden_modules = ["mcp"]
 
 [[tool.importlinter.contracts]]
@@ -127,6 +136,11 @@ layers = [
     "sim_tools_mcp.__main__",
     "sim_tools_mcp.server",
     "sim_tools_mcp.tools",
+    "sim_tools_mcp.toolbox",
+    "sim_tools_mcp.handlers",
+    "sim_tools_mcp.engine",
+    "sim_tools_mcp.store",
+    "sim_tools_mcp.schemas",
 ]
 
 [tool.typos.default]
@@ -137,7 +151,4 @@ branch = true
 source = ["sim_tools_mcp"]
 
 [tool.coverage.report]
-# 96.4 % on 29 Nov 2026. The floor is the multiple of 5 at least one point below,
-# so that a small difference between Linux and Windows runs cannot fail it.
-# Raise it when tests are added; never lower it.
 fail_under = 95
