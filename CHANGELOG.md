@@ -9,6 +9,9 @@ All notable changes to `sim-tools-mcp` are recorded in this file.
 - Runnable examples (`examples/01_quickstart.py`, `examples/02_parameter_sweep.py`) and `scripts/check_spdx.py` executed in CI.
 - `ARCHITECTURE.md`, `SECURITY.md`, `CHANGELOG.md`, `CITATION.cff`, `NOTICE`, `.typos.toml`, and `.github/pull_request_template.md`.
 
+### Fixed
+- `describe_model` and every `result_id` now take the cooling-surrogate commit from `src/cooling_surrogate/UPSTREAM.json`, which the wheel now carries, instead of a typed commit that was not updated with the copied files. Every `result_id` changes, so the server computes answers again instead of returning ones stored under the old commit.
+
 ## [1.0.3] - 2026-12-08
 
 ### Fixed
