@@ -21,7 +21,7 @@ from typing import Any, cast
 import numpy as np
 from pydantic import BaseModel
 
-from cooling_surrogate import checks, physics
+from cooling_surrogate import checks, model, physics
 
 from .schemas import LIBRARY
 
@@ -98,19 +98,9 @@ CHECK_LIMITS = {
 
 
 def check_values(out: Outputs) -> dict[str, np.ndarray[Any, Any]]:
-    case = physics.Case.from_params(out.params)
-    below_mould = case.t_mould - out.field.min(axis=(1, 2))
-    above_melt = out.field.max(axis=(1, 2)) - case.t_melt
-    start = case.half * physics.enthalpy(case.t_melt, case.latent)
-    stored = physics.stored_heat(out.field, case, physics.N_CELLS)
-    residual = np.abs(start[:, None] - stored - out.heat) / physics.removable_heat(case)[:, None]
-    return {
-        "within_bounds": np.maximum(below_mould, above_melt),
-        "cools_monotonically": np.diff(out.field, axis=1).max(axis=(1, 2)),
-        "coolest_at_face": (out.field - np.minimum.accumulate(out.field, axis=2)).max(axis=(1, 2)),
-        "energy_balance": residual.max(axis=1),
-        "ejects_at_cooling_time": np.abs(out.field[:, -1, 0] - physics.T_EJECT),
-    }
+    """How far each case of a stored answer sits past each limit, from the same function the gate uses."""
+    pred = model.Prediction(out.t_cool, out.field, out.heat)
+    return checks.margins(pred, physics.Case.from_params(out.params))
 
 
 def _array_bytes(array: np.ndarray[Any, Any]) -> bytes:
