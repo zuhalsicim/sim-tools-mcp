@@ -42,7 +42,7 @@ where = ["src"]
 
 [tool.setuptools.package-data]
 sim_tools_mcp = ["py.typed", "model_v1/*.json", "model_v1/model/*"]
-cooling_surrogate = ["LICENSE"]
+cooling_surrogate = ["LICENSE", "UPSTREAM.json"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

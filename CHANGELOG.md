@@ -11,6 +11,7 @@ All notable changes to `sim-tools-mcp` are recorded in this file.
 
 ### Fixed
 - `check_physics` takes its margins from `cooling_surrogate.checks.margins` and fails a stored answer with a non-finite profile or a cooling time that is not finite and positive, as `checks.run_all` does. A `worst` value that is not finite is reported as `null`.
+- `describe_model` and every `result_id` now take the cooling-surrogate commit from `src/cooling_surrogate/UPSTREAM.json`, which the wheel now carries, instead of a typed commit that was not updated with the copied files. Every `result_id` changes, so the server computes answers again instead of returning ones stored under the old commit.
 
 ## [1.0.3] - 2026-12-08
 

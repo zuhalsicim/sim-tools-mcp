@@ -24,7 +24,7 @@ pre-commit run --all-files                           # ruff, typos, actionlint, 
 ## Layout
 
 - `src/sim_tools_mcp/`: focused `<400`-line modules (`schemas.py`, `store.py`, `toolbox.py`, `tools.py`, `server.py`); `model_v1/` is version 1 of cooling-surrogate's promoted model.
-- `src/cooling_surrogate/`: an unchanged byte-for-byte copy of eight files of cooling-surrogate verified against `UPSTREAM.json`. Never edit it here.
+- `src/cooling_surrogate/`: an unchanged byte-for-byte copy of nine Python files of cooling-surrogate and its `LICENSE`, verified against `UPSTREAM.json`. Never edit it here.
 - `examples/`: standalone runnable scripts executed in CI.
 - `scripts/check_spdx.py`: enforces the 2-line SPDX header across all non-vendored Python files.
 - `bench/` and `results/`: reproducible correctness, safety, latency, and agent-session measurements.
