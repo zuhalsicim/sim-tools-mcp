@@ -194,7 +194,7 @@ I wrote the server on the SDK's low-level `Server`, not the decorator layer. Tha
 sees are exactly the ones in `tools.py`, and a bad argument comes back as a refusal the agent can read,
 not as a protocol error. All tools are marked read-only and idempotent.
 
-`src/cooling_surrogate` is an unchanged copy of eight files of cooling-surrogate at commit `0521ba77f285` (Apache 2.0
+`src/cooling_surrogate` is an unchanged copy of nine Python files of cooling-surrogate at commit `feee58ebd724` (Apache 2.0
 license, copied with it). It is copied, not installed, because that repository is not packaged for pip.
 `UPSTREAM.json` holds the SHA-256 of every file, a test checks them, and CI compares them with a fresh
 clone of that commit. The model in `src/sim_tools_mcp/model_v1` is version 1 of cooling-surrogate's full

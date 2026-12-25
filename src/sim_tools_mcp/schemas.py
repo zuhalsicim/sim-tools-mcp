@@ -19,7 +19,7 @@ from cooling_surrogate import data, physics
 LIBRARY: dict[str, str] = {
     "name": "cooling-surrogate",
     "url": "https://github.com/zuhalsicim/cooling-surrogate",
-    "commit": "58b7397387e59713452d75d85f2714ef157b1e4d",
+    "commit": json.loads(Path(physics.__file__).with_name("UPSTREAM.json").read_text(encoding="utf-8"))["commit"],
 }
 BUNDLE_DIR = Path(__file__).parent / "model_v1"
 MAX_SWEEP_POINTS = 101
