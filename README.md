@@ -16,7 +16,7 @@ python -m sim_tools_mcp
 
 ![sim-tools-mcp: Physics-Gated MCP Surrogate Routing](assets/mcp_physics_gate.png)
 
-## Where teams use this
+## What it is for
 
 - **Design-exploration agents over fast surrogates + reference solvers:** Let an agent sweep and bisect process parameters at `2.30 ms` median stdio latency inside the training box (`475 ms` and `7` calls versus `2.59 s` and `13` solver-only calls) while automatically handing out-of-box points to the finite-volume solver.
 - **Runtime guardrail against quantized or degraded checkpoints:** Catch reduced-precision (`int8`, `fp16`) or extrapolated surrogate predictions that break monotonicity, boundary limits, or enthalpy balance before a tool response leaves the server.
