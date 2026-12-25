@@ -21,7 +21,7 @@ flowchart LR
 | Path | Lines | Responsibility |
 | :--- | ---: | :--- |
 | `src/sim_tools_mcp/schemas.py` | <260 | Unit-suffixed parameter bounds (`Param`, `PARAMS`), strict Pydantic v2 input models (`strict=True`, `extra="forbid"`, `allow_inf_nan=False`), `Cost`, and actionable `Refusal` envelopes (`code`, `reason`, `hint`). |
-| `src/sim_tools_mcp/store.py` | <245 | Deterministic content-addressed `result_id` (`r-<16 hex>`), the five physics check residual formulas (`CHECK_LIMITS`, `check_values`), and the bounded 4,096-entry in-memory + SQLite store (`allow_pickle=False`). |
+| `src/sim_tools_mcp/store.py` | <245 | Deterministic content-addressed `result_id` (`r-<16 hex>`), the five physics check limits and margins (`CHECK_LIMITS`, `check_values`), and the bounded 4,096-entry in-memory + SQLite store (`allow_pickle=False`). |
 | `src/sim_tools_mcp/engine.py` | <130 | `EngineState` verified PyTorch bundle loading (SHA-256 weights check), finite-volume solver invocation, surrogate check evaluation, and thread-safe store lookups. |
 | `src/sim_tools_mcp/handlers.py` | <340 | `ToolSpec`, two-gate `_route` fallback, batched out-of-box solver sweeps, and the six tool handlers (`describe_model`, `run_solver`, `predict_cooling`, `sweep_parameter`, `check_physics`, `compare_with_solver`). |
 | `src/sim_tools_mcp/toolbox.py` | <75 | `ToolBox` entrypoint validating JSON arguments and dispatching cached or live tool envelopes. |
@@ -40,6 +40,6 @@ flowchart LR
 ## Extending to Another Solver and Surrogate
 
 1. **Define physical parameters and training-box bounds:** Add `Param` entries in `schemas.py` with explicit unit suffixes (`_mm`, `_c`, `_s`, `_pa`) and strict physical vs training-box intervals.
-2. **Register domain conservation checks:** Add residual functions in `store.py` (`CHECK_LIMITS` and `check_values`) returning per-case violation magnitudes in physical units so ` worst > limit ` matches the boolean gate decision identically.
+2. **Register domain conservation checks:** Add residual functions in `store.py` (`CHECK_LIMITS` and `check_values`) returning per-case violation magnitudes in physical units and count a case as violated unless `margin <= limit`, as the gate does, so NaN fails the check.
 3. **Wire the solver fallback in `toolbox.py`:** Route out-of-box and check-failing rows as a single batched slice `params[rows]` to your reference solver so grid sweeps amortize solver startup overhead.
 4. **Add adversarial cases:** Extend `bench/cases.py` and `tests/test_schemas.py` / `tests/test_tools.py` so `bench.safety` verifies zero silent surrogate leaks across valid, out-of-box, malformed, and degraded-checkpoint inputs.

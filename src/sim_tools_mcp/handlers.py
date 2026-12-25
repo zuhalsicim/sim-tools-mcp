@@ -281,9 +281,10 @@ def _check(tb: EngineState, args: CheckArgs, _cost: Cost) -> tuple[dict[str, Any
     report = {}
     for name, (limit, unit, meaning) in CHECK_LIMITS.items():
         v = values[name]
+        worst = float(v.max())
         report[name] = {
-            "violated_cases": int(np.sum(v > limit)),
-            "worst": float(v.max()),
+            "violated_cases": int(np.sum(~(v <= limit))),  # as in checks.py: NaN is a violation
+            "worst": worst if np.isfinite(worst) else None,  # the server sends strict JSON
             "limit": limit,
             "unit": unit,
             "meaning": meaning,

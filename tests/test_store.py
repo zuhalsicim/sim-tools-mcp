@@ -152,3 +152,22 @@ def test_coolest_at_face_catches_rises_above_and_below_midplane():
         assert bool(checks.coolest_at_face(pred, case)[0]) is True
         vals = check_values(out)
         assert float(vals["coolest_at_face"][0]) == pytest.approx(expected_rise, abs=1e-9)
+
+
+@pytest.mark.parametrize(("name", "value"), [("field", np.nan), ("t_cool", np.nan), ("t_cool", 0.0), ("t_cool", -1.0)])
+def test_check_physics_fails_a_stored_answer_the_gate_would_fail(name, value):
+    tb = ToolBox.load()
+    rid = tb.call("run_solver", BASE)["result_id"]
+    out = tb._store[rid].outputs
+    getattr(out, name)[...] = value
+    verdicts = checks.run_all(model.Prediction(out.t_cool, out.field, out.heat), out.params)
+    violated = {check: int(bad.sum()) for check, bad in verdicts.items()}
+    assert violated["ejects_at_cooling_time"] == 1
+
+    envelope = tb.call("check_physics", {"result_id": rid})
+    report = envelope["answer"]["checks"]
+    assert envelope["answer"]["all_passed"] is False
+    assert {check: c["violated_cases"] for check, c in report.items()} == violated
+    # Here every violated check has a non-finite margin; the server sends strict JSON, so it reads null.
+    assert {check for check, c in report.items() if c["worst"] is None} == {check for check, n in violated.items() if n}
+    json.dumps(envelope, allow_nan=False)

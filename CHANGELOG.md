@@ -9,6 +9,9 @@ All notable changes to `sim-tools-mcp` are recorded in this file.
 - Runnable examples (`examples/01_quickstart.py`, `examples/02_parameter_sweep.py`) and `scripts/check_spdx.py` executed in CI.
 - `ARCHITECTURE.md`, `SECURITY.md`, `CHANGELOG.md`, `CITATION.cff`, `NOTICE`, `.typos.toml`, and `.github/pull_request_template.md`.
 
+### Fixed
+- `check_physics` takes its margins from `cooling_surrogate.checks.margins` and fails a stored answer with a non-finite profile or a cooling time that is not finite and positive, as `checks.run_all` does. A `worst` value that is not finite is reported as `null`.
+
 ## [1.0.3] - 2026-12-08
 
 ### Fixed
