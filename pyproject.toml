@@ -33,6 +33,8 @@ dependencies = [
 Homepage = "https://zuhalsicimkaradavut.com/projects/cooling-surrogate/"
 Repository = "https://github.com/zuhalsicim/sim-tools-mcp"
 Issues = "https://github.com/zuhalsicim/sim-tools-mcp/issues"
+ORCID = "https://orcid.org/0009-0008-0228-3282"
+Website = "https://zuhalsicimkaradavut.com/"
 
 [project.scripts]
 sim-tools-mcp = "sim_tools_mcp.server:main"
